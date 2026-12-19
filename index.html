@@ -302,6 +302,10 @@ details.h p{margin:6px 0 0;font-size:14px}details.h ul{margin:6px 0 0;padding-le
 #viewer .vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom pan-x pan-y;-webkit-overflow-scrolling:touch}
 #viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
 #viewer iframe{flex:1;border:0;background:#fff;width:100%}
+#viewer .vpdf{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#525659;padding:8px;touch-action:pan-x pan-y pinch-zoom}
+#viewer .vpdf canvas{display:block;margin:0 auto 8px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+#viewer .vpdf.zoomed canvas{margin:0 0 8px}
+#viewer .vwait{color:#ddd;text-align:center;padding:40px 12px}
 .gt{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.gt th,.gt td{border:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}.gt thead th{background:var(--accent-soft);color:var(--accent);font-weight:700}.gt tbody th{font-weight:600;background:transparent;width:28%}.gsec summary{cursor:pointer;font-size:15px;list-style:none}.gsec summary::-webkit-details-marker{display:none}.gsec summary::after{content:'+';float:right;font-weight:700}.gsec[open] summary::after{content:'−'}.gsec .gq summary::after{content:'+'}.gsec .gq[open] summary::after{content:'−'}.gsec .gbody{margin-top:8px;overflow-x:auto}.gsec a{color:var(--accent)}
 .affs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.affs button{background:var(--card,#fff);border:1px solid var(--bd,#DDE5E1);border-radius:12px;padding:6px;font:inherit;color:inherit;text-align:center;cursor:pointer}.affs img{width:100%;aspect-ratio:1/1.1;object-fit:cover;object-position:top;border-radius:8px;display:block}.affs span{display:block;font-size:12.5px;margin-top:4px}
 
@@ -1026,7 +1030,8 @@ function viewLoc(){
       return `<div class="card"><h2>${esc(bienName(id))}</h2>${T.length ? T.map(t => `<div class="env" style="padding:8px 0;gap:6px"><div class="top"><button class="rowbtn" data-act="ledit" data-id="${t.id}"><div class="t" style="font-weight:600">${esc(t.nom)}</div>
         <div class="s">Bail ${t.debut ? frDateL(t.debut) : "?"} → ${t.fin ? frDateL(t.fin) : "en cours"} ${soon(t) ? '<span class="chip warn">fin proche</span>' : ""}</div>
         <div class="s">Loyer ${eur(t.loyer)}${t.charges ? " dont charges " + eur(t.charges) : ""} · dépôt de garantie ${eur(t.depot)}</div>${t.note ? `<div class="s">${esc(t.note)}</div>` : ""}</button></div>${typeof edlPretLine === "function" ? edlPretLine(t) : ""}
-        <div class="btns">${t.tel ? `<a class="mini" href="tel:${esc(t.tel)}">Appeler</a><a class="mini" href="sms:${esc(t.tel)}">SMS</a>` : ""}${t.email ? `<a class="mini" href="mailto:${esc(t.email)}">E-mail</a>` : ""}</div></div>`).join("") : '<div class="empty">Aucun locataire.</div>'}</div>` + departCard(id) + cafCard(id); }).join("")) + viewDocsTenant();
+        <div class="btns">${t.tel ? `<a class="mini" href="tel:${esc(t.tel)}">Appeler</a><a class="mini" href="sms:${esc(t.tel)}">SMS</a>` : ""}${t.email ? `<a class="mini" href="mailto:${esc(t.email)}">E-mail</a>` : ""}</div>
+        <div class="btns"><button class="btn sm ghost" style="flex:1" data-act="zip-loc" data-id="${t.id}">💾 Enregistrer tous ses documents (ZIP)</button></div></div>`).join("") : '<div class="empty">Aucun locataire.</div>'}${T.length > 1 ? '<div class="small muted" style="margin-top:6px">Ou tous les locataires de l\'appli d\'un coup : <button class="mini" data-act="zip-loc-all">💾 Tout enregistrer</button></div>' : ""}</div>` + departCard(id) + cafCard(id); }).join("")) + viewDocsTenant();
 }
 function viewTarifs(){
   const ids = bienIds(), hist = S.tarifs.slice().sort((a,b) => b.date.localeCompare(a.date));
@@ -1345,6 +1350,7 @@ function viewSet(){
 
 function render(){
   if (!S) return;
+  mvRetLater();
   if (V.tab === "welcome" && live(S.biens).length && !(V.wz && V.wz.active)) V.tab = "home";
   if (V.doc && (V.tab !== "bld" || V.bsub !== "loc")) V.doc = null;
   document.body.classList.toggle("welcome", V.tab === "welcome");
@@ -1365,7 +1371,7 @@ function render(){
   if (typeof lockDocs === "function") lockDocs();
 }
 function openSheet(html){ $("#sheet").innerHTML = '<div class="grab"></div>' + html; $("#sheetbg").hidden = false; }
-function closeSheet(){ $("#sheetbg").hidden = true; $("#sheet").innerHTML = ""; }
+function closeSheet(){ $("#sheetbg").hidden = true; $("#sheet").innerHTML = ""; mvRetLater(); }
 
 /* ============ Import ============ */
 async function onFile(file){
@@ -1588,8 +1594,9 @@ document.addEventListener("change", ev => {
 
 /* ============ Extras : thèmes, nouveautés, aide, confort, exports ============ */
 /* RÈGLE : à chaque nouvelle fonction, mettre à jour CHANGELOG (ci-dessous), le mode d'emploi HELP ET la fiche publique src/fiche.html (et, pour une grosse nouveauté, les affiches : voir src/affiches/README.txt). */
-const APP_VERSION = "1.8.7";
+const APP_VERSION = "1.8.8";
 const CHANGELOG = [
+  {v:"1.8.8", date:"2026-12-19", titre:"Locataire en place, départ sans perdre sa place, PDF à la taille de l'écran", items:["Biens › Locataires, quand un locataire est en place : plus de « Nouvel état d'entrée » ni de « Nouvel inventaire d'entrée ». L'appli montre SON entrée (avec « 📄 Original » pour lire le document importé et « 📝 Format appli » pour la version de l'appli), puis « Préparer l'état de sortie ». Les documents des anciens locataires sont rangés dans « Anciens documents ».","Entrée importée pas encore retranscrite : un message l'indique, avec « 🔍 Comparer / relire » pour la faire lire par l'appli. Si sa date n'est pas celle du bail, « 📅 Mettre la date du bail » la corrige en un appui.","Importer un état des lieux, un inventaire ou un bail : la date proposée est le début du bail du locataire en place (et non plus la date du jour) ; la date écrite dans un PDF lisible reste prioritaire.","Sauvegarde personnelle : sous chaque locataire (Biens › Locataires, et dans « Anciens locataires »), « 💾 Enregistrer tous ses documents (ZIP) » rassemble sa fiche, son bail, ses états des lieux et inventaires (PDF de l'appli et originaux importés), son dossier de candidature, ses pièces, les diagnostics et le relevé de ses loyers reçus (tableur), rangés par dossiers. Sur iPhone : « Enregistrer dans Fichiers » (iCloud Drive pour le retrouver sur l'ordinateur) ; sur ordinateur, le ZIP est téléchargé.","Bail et lettres, locataire en place : son bail signé en premier (ou « Importer le bail signé » s'il manque) ; « Préparer un nouveau bail » est rangé à part pour le prochain locataire.","Arrivée/Départ : un document ouvert depuis cet écran (lettre de rappel, état des lieux, inventaire, bail, reçu…) te ramène à Arrivée/Départ quand tu l'annules, le fermes ou le quittes, au même endroit de la page. Plus besoin de repasser par « Départ du locataire ». Si tu choisis toi-même un autre onglet, tu y restes.","Aperçu des PDF : chaque page est mise à la largeur du téléphone, plus besoin de glisser de gauche à droite. Toutes les pages s'affichent à la suite. « Zoom » agrandit (et revient à la largeur de l'écran), « Ouvrir » passe par le lecteur du téléphone. Sans connexion, l'ancien aperçu reprend le relais."]},
   {v:"1.8.7", date:"2026-11-17", titre:"Guide fiscal réécrit, en clair", items:["Guide › Régimes fiscaux : explication simple de « micro » et « réel », puis deux tableaux séparés (location vide : micro-foncier / foncier réel ; location meublée : micro-BIC / BIC réel), avec déficit, amortissement, engagement et formulaire de chaque régime.","Nouvelle fiche « Amortir ou déduire : quelle différence ? » : quand on amortit (BIC réel seulement, et dispositif Jeanbrun en vide depuis 2026), ce qu'on amortit (logement hors terrain, meubles de plus de 600 € HT, gros travaux) et ce qu'on déduit directement.","« Ce que tu peux déduire de tes loyers » : tableau détaillé (intérêts, capital, taxe foncière, CFE, copropriété, travaux, meubles, frais d'achat, comptable…), avec le rappel qu'au micro on ne déduit rien.","Démarches pour commencer (meublé) : le P0i n'existe plus, tout se fait sur le guichet unique de l'INPI ; option pour le réel et deuxième logement mis à jour.","Réglages › Règles : « Importer la réponse » accepte maintenant un PDF (en plus de Word et du texte). Si la réponse de l'IA ne contient aucun bloc CHANGEMENT (elle a résumé au lieu de vérifier), l'appli te le dit et te donne le message à lui renvoyer. Le mot « fin » dans une phrase ne coupe plus un bloc.","Guide vérifié et corrigé : seuil du micro-BIC porté à 83 600 € pour les revenus 2026 (meublé de longue durée ou de tourisme classé ; 15 000 € et 30 % pour un meublé de tourisme non classé) ; réintégration des amortissements pour les ventes depuis le 16/02/2025 ; déficit foncier précisé (21 400 € seulement pour des travaux qui font passer un logement de E, F ou G à A, B, C ou D, payés jusqu'à fin 2027) ; bail vide de 6 ans si le bailleur est une société ; fin de la solidarité en colocation ; guichet unique au plus tôt 1 mois avant le début de la location.","Nouvelle section du Guide « Les points compliqués, expliqués avec des exemples » : plafond du micro-BIC et dépassement, réel ou micro chiffré sur un studio, plus-value après amortissements, déficit foncier, engagements, LMNP ou LMP, CFE, révision du loyer (IRL), pénalité de retard du dépôt de garantie, vétusté.","Guide remis dans l'ordre d'un projet : choisir vide ou meublé, colocation, meubler, annonce, choisir le locataire, démarches, puis la fiscalité du plus simple au plus détaillé (régimes, amortir ou déduire, dépenses, durées, exemples), et enfin les sources."]},
   {v:"1.8.6", date:"2026-11-17", titre:"Guide fiscal corrigé (location meublée)", items:["Guide › Régimes fiscaux : l'option pour le BIC réel vaut 1 an, reconduite tacitement (et non 2 ans) ; à la revente, les amortissements déduits au réel sont réintégrés dans la plus-value pour les ventes depuis le 15/02/2025 ; plafonds des régimes micro (15 000 € et 77 700 €) ; formulaire de déclaration de chaque régime ; seuil LMP de 23 000 €.","Nouveau rappel : en location meublée (micro-BIC ou réel), enregistrement obligatoire sur le guichet unique de l'INPI dans les 15 jours suivant le début de la location, pour le SIRET (remplace l'ancien formulaire P0i)."]},
   {v:"1.8.5", date:"2026-11-16", titre:"Numéro du DPE dans l'annonce", items:["Annonce › Modifier : nouveau champ « N° du DPE » (13 caractères, ex. 2413A1234567B), demandé à chaque dépôt d'annonce. Le bouton « 🔎 Lire le n° sur mon DPE » le retrouve tout seul dans le DPE importé du logement.","Le numéro est ajouté au texte de l'annonce et à l'annonce PDF, avec un bouton « Copier le n° DPE ». S'il manque ou n'a pas 13 caractères, l'annonce le signale.","La classe DPE de l'annonce reprend par défaut celle du profil du logement."]},
@@ -1819,6 +1826,8 @@ const HELP = {
     "Touche une facture pour la modifier. « Scanné » et « Compta » se cochent d'un appui.",
     "La recherche filtre par fournisseur, description ou numéro."]},
   "bld-loc":{t:"Biens › Locataires", p:"Une fiche simple par locataire.", l:[
+     "« 💾 Enregistrer tous ses documents (ZIP) » sous chaque locataire : tout son dossier rangé par dossiers (fiche, bail, états des lieux, inventaires, candidature, pièces, loyers reçus) pour une sauvegarde sur ton ordinateur. Sur iPhone : « Enregistrer dans Fichiers ».",
+     "Locataire en place : seuls son entrée (📄 Original ou 📝 Format appli) et sa sortie sont proposés ; les anciens documents sont dans « Anciens documents ». « 📅 Mettre la date du bail » corrige une entrée importée avec une mauvaise date.",
     "Nom, téléphone, bail, loyer et dépôt de garantie. Appeler, SMS ou e-mail en un appui.",
     "Les fiches restent sur ton téléphone (chiffrées si le code est activé) et dans le classeur Excel.",
     "Dans la fiche : le dossier de candidature, les documents du locataire (miniatures) et « Clôturer ce locataire » pour son départ.",
@@ -1867,6 +1876,7 @@ const HELP = {
     "8. Départ : fiche du locataire › « Clôturer ce locataire ». Date de fin, retenues, dépôt à rendre, étapes cochées ; tu choisis d'effacer ou non son dossier. Le suivi détaillé est dans Biens › Arrivée/Départ.",
     "Les fiches, pièces et documents restent sur cet appareil et ne sont pas dans la sauvegarde. Efface les dossiers des candidats non retenus."]},
   "bld-mvt":{t:"Biens › Arrivée/Départ", p:"La démarche complète, étape par étape.", l:[
+     "Un document ouvert depuis cet écran (lettre de rappel, état des lieux, inventaire, bail…) te ramène ici quand tu l'annules ou le fermes, au même endroit. Les aperçus PDF s'affichent à la largeur du téléphone, toutes les pages à la suite ; « Zoom » pour agrandir.",
     "Chaque démarche est en trois temps : Préparatif (cases à cocher), Jour J (étape par étape : un gros bouton ouvre le document ; en bas du document, « Enregistrer et passer à l'étape suivante » range le PDF dans la fiche du locataire et ouvre la suite) et Après.",
     "Vétusté : la grille (Réglages › Règles) donne pour chaque élément une durée de vie, une franchise et un abattement par an. Dans la restitution du dépôt, élément + date de pose + devis → part du locataire calculée. Au-delà de la durée de vie, rien n'est dû. Pas de grille officielle : celle-ci vient d'un accord collectif (décret n° 2016-382) ; joins-la au bail pour qu'elle soit convenue.",
     "Bilan de sortie : en bas de l'état des lieux et de l'inventaire de sortie, la liste des différences avec l'entrée et ton constat (conforme / écarts). « 💶 Calculer la restitution du dépôt » propose les retenues (écarts, impayés), calcule la somme à rendre et la date limite, et prépare la lettre de restitution.",
@@ -4237,8 +4247,36 @@ function viewDocsTenant(){
 }
 function docsTenantRow(k, e){ return `<div class="row"><button class="rowbtn" data-act="dx-open" data-v="${k}" data-id="${e.id}"><div class="t">${e.type === "sortie" ? "Sortie" : "Entrée"} · ${frDate(e.date)}</div>
     <div class="s">${esc(e.loc || "locataire non précisé")} · ${k === "edl" ? e.pieces.reduce((a, p) => a + p.items.filter(i => i.etat).length, 0) + " élément(s) renseigné(s)" : e.items.filter(i => i.etat).length + "/" + e.items.length + " article(s) renseigné(s)"}</div></button><span class="chip ${e.type === "sortie" ? "warn" : "ok"}">${e.type === "sortie" ? "Sortie" : "Entrée"}${e.fichier ? " + doc" : ""}</span></div>`; }
+/* Locataire en place : seulement SON entrée (date réelle, original ou format appli) et la sortie à faire ; les anciens documents sont rangés à part */
+function tenantNow(id){ const t = tenantFor(id, todayIso()); return t && (!t.fin || t.fin >= todayIso()) && (!t.debut || t.debut <= todayIso()) ? t : null; }
+function docOfTenant(e, t){ if (!t) return false; const n = s => String(s || "").toLowerCase().replace(/[^a-zà-ÿ]/g, ""), a = n(e.loc), b = n(t.nom);
+  if (a && b && (a.includes(b) || b.includes(a) || b.split(/\s+/).some(w => w.length > 2 && a.includes(w)))) return true;
+  if (!t.debut) return !a; const d0 = new Date(t.debut); d0.setDate(d0.getDate() - 60); return (e.date || "") >= d0.toISOString().slice(0, 10) && !a; }
+function nbFill(k, e){ return k === "edl" ? (e.pieces || []).reduce((a, p) => a + p.items.filter(i => i.etat).length, 0) : (e.items || []).filter(i => i.etat).length; }
+function curDocCard(id, k, L, t){
+  const lab = k === "edl" ? {h:"États des lieux", ent:"l'état des lieux d'entrée", sor:"l'état des lieux de sortie", im:"Importer l'état des lieux d'entrée", cre:"Créer l'état d'entrée dans l'appli", lien:"État des lieux"} : {h:"Inventaire du mobilier", ent:"l'inventaire d'entrée", sor:"l'inventaire de sortie", im:"Importer l'inventaire d'entrée", cre:"Créer l'inventaire d'entrée dans l'appli", lien:"Inventaire"};
+  const mine = L.filter(e => docOfTenant(e, t)), ent = mine.filter(e => e.type !== "sortie").sort((a, b) => (b.fichier ? 1 : 0) - (a.fichier ? 1 : 0) || (a.date || "").localeCompare(b.date || ""))[0], sor = mine.filter(e => e.type === "sortie" && !e.del)[0], old = L.filter(e => e !== ent && e !== sor);
+  const entRow = !ent ? `<div class="info">Aucune entrée enregistrée pour ${esc(t.nom)}. Importe ${lab.ent} signé (PDF, photo ou Excel) : l'appli le transforme dans son format pour préparer la sortie.</div>
+      <div class="btns"><button class="btn sm" data-act="im-open" data-v="${k}">${lab.im}</button><button class="btn sm ghost" data-act="dx-new" data-v="${k}" data-t="entree">${lab.cre}</button></div>`
+    : `<div class="row" style="flex-wrap:wrap"><div class="main" style="flex:1 1 160px"><div class="t">Entrée · ${frDate(ent.date)}</div><div class="s">${esc(ent.loc || t.nom)} · ${k === "edl" ? nbFill(k, ent) + " élément(s) repris" : nbFill(k, ent) + "/" + (ent.items || []).length + " article(s) repris"}${ent.valid ? " · ✔ vérifié" : ""}</div></div><span class="chip ok">Entrée${ent.fichier ? " + original" : ""}</span>
+      <div style="flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${ent.fichier ? `<button class="mini" data-act="fl-open" data-id="${ent.fichier}">📄 Original</button>` : ""}<button class="mini" data-act="dx-open" data-v="${k}" data-id="${ent.id}">📝 Format appli</button>${ent.fichier ? `<button class="mini" data-act="cur-ot" data-v="${k}" data-id="${ent.id}">🔍 Comparer / relire</button>` : ""}${t.debut && ent.date !== t.debut ? `<button class="mini" data-act="cur-date" data-v="${k}" data-id="${ent.id}">📅 Mettre la date du bail (${frDate(t.debut)})</button>` : ""}</div>
+      ${ent.fichier && !nbFill(k, ent) ? `<div class="small" style="flex:1 1 100%;color:#B4561A;margin-top:4px">L'original n'a pas encore été retranscrit dans l'appli. Touche « 🔍 Comparer / relire » puis « ↻ Relire le document » (PDF non scanné), ou « 📝 Format appli » pour le remplir à la main en t'aidant de l'original.</div>` : ""}</div>`;
+  const sorRow = sor ? `<div class="row"><button class="rowbtn" data-act="dx-open" data-v="${k}" data-id="${sor.id}"><div class="t">Sortie · ${sor.date ? frDate(sor.date) : "en préparation"}</div><div class="s">Préparée à partir de l'entrée : le jour J, tu notes seulement ce qui a changé.</div></button><span class="chip warn">Sortie</span></div>`
+    : (ent ? `<div class="btns"><button class="btn sm" data-act="dx-new" data-v="${k}" data-t="sortie">Préparer ${lab.sor}</button></div>` : "");
+  const files = fileDocs(id, k).filter(d => !L.some(e => e.fichier === d.id)).concat(locFiles(id, lab.lien));
+  return `<div class="card"><div class="top"><h2>${lab.h}</h2></div><div class="small muted">Locataire en place : ${esc(t.nom)}${t.debut ? " · bail du " + frDate(t.debut) : ""}. Seuls son entrée et sa sortie sont proposées.</div>
+    <div class="rows">${entRow}${sorRow}</div>
+    ${old.length || files.length ? `<details style="margin-top:8px"><summary class="small muted">Anciens documents (${old.length + files.length})</summary><div class="rows">${old.map(e => docsTenantRow(k, e)).join("")}${files.map(fileRow).join("")}</div></details>` : ""}</div>`;
+}
 function viewDocsTenantRest(id, E, I){
-  const row = docsTenantRow, s = soldeLoc(id);
+  const row = docsTenantRow, s = soldeLoc(id), tc = tenantNow(id);
+  const bailDocs = fileDocs(id, "bail").map(fileRow).join("") + locFiles(id, "Bail / avenant").map(fileRow).join(""), lettres = locFiles(id, "Courrier").map(fileRow).join("");
+  if (tc) return curDocCard(id, "edl", E, tc) + (bkind(id) === "vide" ? "" : curDocCard(id, "inv", I, tc)) + `<div class="card"><h2>Bail et lettres</h2><div class="small muted">Bail en cours de ${esc(tc.nom)}${tc.debut ? " depuis le " + frDate(tc.debut) : ""}.</div>
+    <div class="rows">${bailDocs || `<div class="info">Le bail signé de ${esc(tc.nom)} n'est pas encore dans l'appli : importe-le pour l'avoir sous la main.</div><div class="btns"><button class="btn sm" data-act="im-open" data-v="bail">Importer le bail signé</button></div>`}</div>
+    <div class="small muted" style="margin-top:8px">Courriers pour ce locataire</div>
+    <div class="btns"><button class="btn sm ghost" data-act="let-open" data-v="impaye">Lettre de loyer impayé</button><button class="btn sm ghost" data-act="let-open" data-v="attest">Attestation de loyer</button><button class="btn sm ghost" data-act="let-open" data-v="recu">Reçu du dépôt de garantie</button><button class="btn sm ghost" data-act="let-open" data-v="depot">Restitution du dépôt</button><button class="btn sm ghost" data-act="let-open" data-v="rappel">Rappel avant état de sortie</button></div>
+    ${lettres ? `<div class="rows">${lettres}</div>` : ""}
+    <details style="margin-top:8px"><summary class="small muted">Préparer un nouveau bail (prochain locataire)</summary><div class="btns"><button class="btn sm ghost" data-act="bail-open">${bkind(id) === "vide" ? "Bail logement vide (PDF)" : "Bail meublé (PDF)"}</button>${bailDocs ? '<button class="btn sm ghost" data-act="im-open" data-v="bail">Importer un autre bail</button>' : ""}</div></details></div>` + viewDocsOldTenants(id);
   return `<div class="card"><div class="top"><h2>États des lieux</h2></div><div class="small muted">Pièce par pièce, avec photos, puis PDF à faire signer.</div>
     <div class="btns"><button class="btn sm" data-act="dx-new" data-v="edl" data-t="entree">Nouvel état d'entrée</button><button class="btn sm ghost" data-act="dx-new" data-v="edl" data-t="sortie">État de sortie</button></div>
     <div class="btns"><button class="btn sm ghost" data-act="im-open" data-v="edl">Importer un état déjà fait</button></div>
@@ -4251,9 +4289,10 @@ function viewDocsTenantRest(id, E, I){
     <div class="btns"><button class="btn sm" data-act="bail-open">${bkind(id) === "vide" ? "Bail logement vide (PDF)" : "Bail meublé (PDF)"}</button></div>
     <div class="btns"><button class="btn sm ghost" data-act="let-open" data-v="impaye">Lettre de loyer impayé</button><button class="btn sm ghost" data-act="let-open" data-v="attest">Attestation de loyer</button><button class="btn sm ghost" data-act="let-open" data-v="recu">Reçu du dépôt de garantie</button><button class="btn sm ghost" data-act="let-open" data-v="depot">Restitution du dépôt</button><button class="btn sm ghost" data-act="let-open" data-v="rappel">Rappel avant état de sortie</button></div>
     <div class="btns"><button class="btn sm ghost" data-act="im-open" data-v="bail">Importer le bail signé</button></div>
-    <div class="rows">${fileDocs(id, "bail").map(fileRow).join("")}${locFiles(id, "Bail / avenant").concat(locFiles(id, "Courrier")).map(fileRow).join("")}</div></div>
-  <div class="card"><h2>Anciens locataires</h2><div class="small muted">Leur fiche et leurs documents restent conservés.</div>
-    <div class="rows">${live(S.locataires).filter(t => t.bien === id && t.fin && t.fin < todayIso()).sort((a, b) => b.fin.localeCompare(a.fin)).map(t => `<div class="row"><button class="rowbtn" data-act="ledit" data-id="${t.id}"><div class="t">${esc(t.nom)}</div><div class="s">Bail ${t.debut ? frDate(t.debut) : "?"} → ${frDate(t.fin)}</div></button><span class="chip">Terminé</span></div>`).join("") || '<div class="empty">Aucun ancien locataire.</div>'}</div></div>`;
+    <div class="rows">${bailDocs}${lettres}</div></div>` + viewDocsOldTenants(id);
+}
+function viewDocsOldTenants(id){ return `<div class="card"><h2>Anciens locataires</h2><div class="small muted">Leur fiche et leurs documents restent conservés.</div>
+    <div class="rows">${live(S.locataires).filter(t => t.bien === id && t.fin && t.fin < todayIso()).sort((a, b) => b.fin.localeCompare(a.fin)).map(t => `<div class="row"><button class="rowbtn" data-act="ledit" data-id="${t.id}"><div class="t">${esc(t.nom)}</div><div class="s">Bail ${t.debut ? frDate(t.debut) : "?"} → ${frDate(t.fin)}</div></button><button class="mini" data-act="zip-loc" data-id="${t.id}" aria-label="Enregistrer ses documents">💾 ZIP</button></div>`).join("") || '<div class="empty">Aucun ancien locataire.</div>'}</div></div>`;
 }
 function viewDocs(){
   const dr = docsDrill(); if (dr) return dr;
@@ -4733,7 +4772,7 @@ function sheetImport(kind){
     inv:"PDF (non scanné) : lu en entier (articles, quantités, états, bailleur, locataire). Excel ou CSV : la liste est lue et reprise dans l'appli (désignation, quantité, état, observation). PDF, Word ou photo : le document est conservé et une liste type est créée à compléter.", autre:"Le document est simplement conservé dans le dossier du bien."}[kind];
   openSheet(`<h2>Importer · ${esc(FKIND[kind])}</h2><div class="info">${help}</div>
     <label class="f">Fichier<input id="im-file" type="file" accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.txt,image/*"></label>
-    ${dxF("im-date", kind === "autre" ? "Date d'édition (écrite sur le papier)" : "Date du document", todayIso(), 'type="date"')}<div class="small muted" id="im-dnote"></div>${dxF("im-nom", "Nom (facultatif)", "", 'placeholder="Ex. Bail signé 2025"')}
+    ${dxF("im-date", kind === "autre" ? "Date d'édition (écrite sur le papier)" : "Date du document", kind !== "autre" && t && t.debut && (!t.fin || t.fin >= todayIso()) ? t.debut : todayIso(), 'type="date"')}${kind !== "autre" && t && t.debut ? `<div class="small muted">Date proposée : début du bail de ${esc(t.nom)}. Mets la date écrite sur le document si elle est différente.</div>` : ""}<div class="small muted" id="im-dnote"></div>${dxF("im-nom", "Nom (facultatif)", "", 'placeholder="Ex. Bail signé 2025"')}
     ${kind === "autre" ? dxS("im-sub", "Type de pièce", [["", "Autre document"], ...ANNEXES.map(a => [a[0], a[1]])], V.imSub || "") : ""}${kind === "edl" || kind === "inv" ? dxF("im-loc", "Locataire", t ? t.nom : "") : ""}${rooms}
     <div class="btns"><button class="btn" style="flex:1" data-act="im-save" data-v="${kind}">Importer</button><button class="btn ghost" data-act="sheetclose">Annuler</button></div>`);
 }
@@ -4766,7 +4805,7 @@ document.addEventListener("click", async ev => {
       try {
         const buf = await f.arrayBuffer(), fid = uid(), type = f.type || mimeOf(f.name); let date = dxV("im-date") || todayIso(), loc = dxV("im-loc"), R = null;
         await flPut(fid, {name:f.name, type, buf});
-        if (/\.pdf$/i.test(f.name) && (v === "edl" || v === "inv")){ toast("Lecture du document…"); try { R = await pdfRead(buf, v); } catch(e){ R = null; } if (R && R.kind !== v) R = null; if (R && R.date && (!dxV("im-date") || dxV("im-date") === todayIso())) date = R.date; }
+        if (/\.pdf$/i.test(f.name) && (v === "edl" || v === "inv")){ toast("Lecture du document…"); try { R = await pdfRead(buf, v); } catch(e){ R = null; } if (R && R.kind !== v) R = null; if (R && R.date && (!dxV("im-date") || dxV("im-date") === todayIso() || dxV("im-date") === ((tenantFor(V.bsel, todayIso()) || {}).debut || "-"))) date = R.date; }
         docList("docs").push({id:fid, bien:V.bsel, kind:v, nom:dxV("im-nom") || f.name, sub:v === "autre" ? dxV("im-sub") : "", fname:f.name, date, type, size:f.size, upd:Date.now(), ...(v === "autre" && AV_RES[dxV("im-sub")] && V.avRes ? {res:V.avRes} : {})}); V.avRes = ""; const doSplit = v === "autre" && dxV("im-sub") === "diag" && /\.pdf$/i.test(f.name);
         let msg = "Document importé", bulkId = "";
         if (v === "edl"){ let pieces = null;
@@ -5285,6 +5324,29 @@ function mvtArchive(bien, tid){ const td = todayIso();
   for (const r of docList("docs").filter(x => x.kind === "chk" && x.bien === bien && !x.del)){
     if (r.mv === "dep" || (r.mv === "arr" && (r.done.sig || r.done.loc || r.done.edl))){ r.arch = td; r.tid = r.tid || tid || ""; r.del = true; r.upd = Date.now(); } }
 }
+
+/* ---------- Retour à Arrivée/Départ : un document ouvert depuis cet écran (lettre, état des lieux, inventaire, bail…)
+   y revient quand on l'annule, le ferme ou qu'on quitte le document, au même endroit de la page ---------- */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
+  if (a === "tab" || a === "bsub" || a === "bsel" || a === "go-depart"){ V.mvRet = null; return; }
+  if (V.tab === "bld" && V.bsub === "mvt" && !V.doc && !ev.target.closest("#sheet")) V.mvRet = {y: window.scrollY, bien: V.bsel};
+}, true);
+let MVRET_T = 0;
+function mvRetLater(){ if (!V.mvRet) return; clearTimeout(MVRET_T); MVRET_T = setTimeout(mvRetCheck, 40); }
+function mvRetCheck(){
+  const r = V.mvRet; if (!r) return;
+  if (V.tab !== "bld" || V.bsel !== r.bien){ V.mvRet = null; return; }
+  if (V.bsub === "mvt") return;
+  if (V.doc || document.getElementById("viewer") || document.getElementById("cmp") || !$("#sheetbg").hidden) return;
+  V.bsub = "mvt"; render(); window.scrollTo(0, r.y || 0);
+}
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
+  if (a === "cur-date"){ const e = docGet(b.dataset.v, b.dataset.id), tc = tenantNow(V.bsel); if (!e || !tc || !tc.debut) return; e.date = tc.debut; e.upd = Date.now(); persist(); keepScroll(() => {}); toast("Date corrigée : " + frDate(tc.debut)); }
+  if (a === "cur-ot"){ const e = docGet(b.dataset.v, b.dataset.id); if (!e) return; V.cmp = {bien:V.bsel, mode:"ot", kind:b.dataset.v, only:false, tab:"a", sync:true}; cmpDefaults(); V.cmp.doc = e.id; cmpRender(); }
+});
 
 /* ============ Reprendre une liste depuis un PDF ou un texte collé (inventaire, état des lieux) ============ */
 const PDFJS_V = "3.11.174", PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_V + "/pdf.min.js", PDFJS_WK = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/" + PDFJS_V + "/pdf.worker.min.js";
@@ -5886,7 +5948,8 @@ document.addEventListener("click", async ev => {
     case "td-open": { const d = docList("docs").find(x => x.id === id); if (d) viewFile(id, d.fname || d.nom); break; }
     case "vw-open": viewFile(b.dataset.fid, b.dataset.name); break;
     case "vw-close": closeViewer(); break;
-    case "vw-full": { const fr = document.querySelector("#viewer iframe"); if (fr && fr.dataset.blob){ if (!window.open(fr.dataset.blob, "_blank")) toast("Ouverture bloquée : utilise Partager"); } break; }
+    case "vw-zoom": { const w = V.vw; if (!w) break; w.zoom = w.zoom > 1 ? 1 : 2; const bx = document.getElementById("vpdf"); if (bx){ const sy = bx.scrollTop / Math.max(1, bx.scrollHeight); vwPdf().then(() => { bx.scrollTop = sy * bx.scrollHeight; }); } break; }
+    case "vw-full": { const fr = document.querySelector("#viewer [data-blob]"); if (fr && fr.dataset.blob){ if (!window.open(fr.dataset.blob, "_blank")) toast("Ouverture bloquée : utilise Partager"); } break; }
     case "vw-share": { const w = V.vw; if (w) saveFile(w.name, w.buf, w.type); break; }
     case "td-del": { const d = docList("docs").find(x => x.id === id); if (!d) break; openSheet(`<h2>Retirer ce document ?</h2><p style="margin:0">« ${esc(d.nom)} » sera retiré de l'appli. Ton original reste dans tes fichiers.</p><div class="btns"><button class="btn danger" data-act="td-del-ok" data-id="${id}" data-tid="${b.dataset.tid}">Retirer</button><button class="btn ghost" data-act="ledit" data-id="${b.dataset.tid}">Annuler</button></div>`); break; }
     case "td-del-ok": { const d = docList("docs").find(x => x.id === id); if (d){ d.del = true; d.upd = Date.now(); flDel(id); persist(); } sheetLoc(b.dataset.tid); break; }
@@ -6080,18 +6143,43 @@ async function fillThumbs(){
     try { const r = await flGet(fid); if (r && r.buf && /^image\/(jpe?g|png|gif|webp|bmp)/.test(r.type || "")) im.src = URL.createObjectURL(new Blob([r.buf], {type:r.type})); } catch(e){} }
 }
 { let tm = 0; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(fillThumbs, 60); }).observe(document.body, {childList:true, subtree:true}); }
-function closeViewer(){ const v = document.getElementById("viewer"); if (v){ const m = v.querySelector("[data-blob]"); if (m) URL.revokeObjectURL(m.dataset.blob); v.remove(); } V.vw = null; }
+function closeViewer(){ const v = document.getElementById("viewer"); if (v){ const m = v.querySelector("[data-blob]"); if (m) URL.revokeObjectURL(m.dataset.blob); v.remove(); } V.vw = null; if (typeof mvRetLater === "function") mvRetLater(); }
 async function viewFile(fid, name){
   const rec = await flGet(fid); if (!rec) return toast("Fichier introuvable sur cet appareil");
-  const type = rec.type || mimeOf(name), isImg = /^image\//.test(type) && !/heic|heif/.test(type), isPdf = type === "application/pdf";
-  if (!isImg && !isPdf) return saveFile(name || rec.name || "document", rec.buf, type);
-  closeViewer(); V.vw = {name:name || rec.name || "document", buf:rec.buf, type};
-  const url = URL.createObjectURL(new Blob([rec.buf], {type})), v = document.createElement("div"); v.id = "viewer";
-  v.innerHTML = `<div class="vbar"><span class="vt">${esc(V.vw.name)}</span>${isPdf ? '<button class="mini" data-act="vw-full">Toutes les pages</button>' : ""}<button class="mini" data-act="vw-share">Partager</button><button class="mini" data-act="vw-close">Fermer</button></div>` +
-    (isImg ? `<div class="vimg"><img data-blob="${url}" src="${url}" alt=""></div>` : `<iframe data-blob="${url}" src="${url}" title="${esc(V.vw.name)}"></iframe>`);
-  document.body.appendChild(v);
+  viewBuf(name || rec.name || "document", rec.buf, rec.type || mimeOf(name));
 }
-
+/* Lecteur : image ajustée à l'écran ; PDF dessiné page par page à la largeur du téléphone (toutes les pages, sans défilement de côté),
+   « Zoom » pour agrandir ; si le lecteur PDF ne se charge pas (hors ligne), aperçu intégré du téléphone */
+function viewBuf(name, buf, type){
+  const isImg = /^image\//.test(type) && !/heic|heif/.test(type), isPdf = type === "application/pdf";
+  if (!isImg && !isPdf) return saveFile(name || "document", buf, type);
+  closeViewer(); V.vw = {name:name || "document", buf, type, zoom:1};
+  const url = URL.createObjectURL(new Blob([buf], {type})), v = document.createElement("div"); v.id = "viewer";
+  v.innerHTML = `<div class="vbar"><span class="vt">${esc(V.vw.name)}</span>${isPdf ? '<button class="mini" data-act="vw-zoom">Zoom</button><button class="mini" data-act="vw-full">Ouvrir</button>' : ""}<button class="mini" data-act="vw-share">Partager</button><button class="mini" data-act="vw-close">Fermer</button></div>` +
+    (isImg ? `<div class="vimg"><img data-blob="${url}" src="${url}" alt=""></div>` : `<div class="vpdf" id="vpdf" data-blob="${url}"><div class="vwait">Mise en page du PDF…</div></div>`);
+  document.body.appendChild(v);
+  if (isPdf) vwPdf();
+}
+async function vwPdf(){
+  const box = document.getElementById("vpdf"), w = V.vw; if (!box || !w) return;
+  try {
+    const L = await loadPdfJs(), pdf = w.pdf || (w.pdf = await L.getDocument({data:new Uint8Array(w.buf.slice(0))}).promise);
+    if (V.vw !== w) return;
+    const W = Math.max(200, box.clientWidth - 16) * w.zoom, dpr = Math.min(window.devicePixelRatio || 1, 2.5), frag = document.createDocumentFragment();
+    for (let i = 1; i <= Math.min(pdf.numPages, 80); i++){
+      const pg = await pdf.getPage(i), vp0 = pg.getViewport({scale:1}), sc = W / vp0.width;
+      let q = dpr; if (vp0.width * sc * q * vp0.height * sc * q > 9e6) q = Math.sqrt(9e6 / (vp0.width * sc * vp0.height * sc));
+      const vp = pg.getViewport({scale:sc * q}), c = document.createElement("canvas");
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = Math.floor(vp0.width * sc) + "px"; c.style.height = Math.floor(vp0.height * sc) + "px";
+      await pg.render({canvasContext:c.getContext("2d"), viewport:vp}).promise; frag.appendChild(c);
+      if (V.vw !== w) return;
+    }
+    box.innerHTML = ""; box.appendChild(frag); box.classList.toggle("zoomed", w.zoom > 1);
+  } catch(e){
+    if (V.vw !== w) return;
+    box.outerHTML = `<iframe data-blob="${box.dataset.blob}" src="${box.dataset.blob}" title="${esc(w.name)}"></iframe>`;
+  }
+}
 
 /* ---------- Clôturer un locataire (départ) ---------- */
 function sheetClot(tid){
@@ -6151,6 +6239,10 @@ async function locataireFiles(tid){
   const c = candList().find(x => !x.del && x.loc === tid);
   if (c) for (const f of (c.fichiers || [])){ const r = await flGet(f.fid); if (r) add("04 Dossier de candidature", f.nom, new Uint8Array(r.buf)); }
   for (const d of docList("docs").filter(x => x.kind === "loc" && x.loc === tid && !x.del)){ const r = await flGet(d.id); if (r) add("05 Documents du locataire", (d.ptype ? d.ptype + " - " : "") + (d.fname || d.nom), new Uint8Array(r.buf)); }
+  /* relevé des loyers reçus pendant son bail (tableur) */
+  const fin = t.fin || todayIso(), L = J().filter(j => j.bien === t.bien && j.type === "Recette" && /loyer/i.test(j.cat || "") && (!t.debut || j.date >= t.debut) && j.date <= fin).sort((a, b) => a.date.localeCompare(b.date));
+  if (L.length){ const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    add("07 Loyers", "Loyers reçus.csv", enc.encode("\ufeff" + ["Date;Libellé;Montant;Reçu"].concat(L.map(j => [frDate(j.date), q(j.lib || j.cat), String(j.montant).replace(".", ","), j.pointe === "x" ? "oui" : "non"].join(";"))).join("\r\n"))); }
   return out;
 }
 async function exportLocataires(ids, nom){
@@ -6160,8 +6252,8 @@ async function exportLocataires(ids, nom){
 }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-act]"); if (!b) return;
-  if (b.dataset.act === "zip-loc"){ const t = S.locataires.find(x => x.id === b.dataset.id); if (t) await exportLocataires([t.id], "Gestion locative - " + cleanName(t.nom)); }
-  if (b.dataset.act === "zip-loc-all") await exportLocataires(live(S.locataires).map(x => x.id), "Gestion locative");
+  if (b.dataset.act === "zip-loc"){ const t = S.locataires.find(x => x.id === b.dataset.id); if (t) await exportLocataires([t.id], "Gestion locative - " + cleanName(t.nom) + " - " + todayIso()); }
+  if (b.dataset.act === "zip-loc-all") await exportLocataires(live(S.locataires).map(x => x.id), "Gestion locative - tous les locataires - " + todayIso());
 });
 
 
